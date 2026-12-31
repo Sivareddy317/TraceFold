@@ -57,8 +57,8 @@ Unlike single-file AI-authorship classifiers that attempt to guess whether an is
 
 ## 🎮 Get Started
 
-- **Run Locally (2 Commands):** Clone the repository, install dependencies, and launch the 3-tab Streamlit workbench (`http://127.0.0.1:8501`) or FastAPI Swagger docs (`http://127.0.0.1:8000/docs`). See [Local & Cloud Deployment](#-local--cloud-deployment).
-- **Zero API Keys Required:** The core canonicalizer, DFG-WL kernel, token baseline, batch `.py` scanner, and all one-click Viva Demo Presets run **100% offline on CPU**.
+- **Run Locally:** Install the Python requirements and launch the Streamlit workbench, FastAPI API, or static web demo. See [Local & Cloud Deployment](#-local--cloud-deployment).
+- **Zero API Keys Required:** The Python canonicalizer, DFG-WL kernel, token baseline, batch scanner, and Viva presets run **offline on CPU**. The static browser fallback is only an approximate token-overlap demo; use FastAPI for the actual TraceFold metrics and evidence bands.
 
 ---
 
@@ -155,7 +155,8 @@ All benchmark figures below are verified directly from the frozen datasets in `d
 ```text
 TraceFold/
 ├── app.py                          # Root Streamlit entrypoint (cloud deployment target)
-├── requirements.txt                # Pinned CPU-only Python dependencies
+├── requirements.txt                # Python runtime dependencies for local app/API
+├── requirements-dev.txt            # Test-only dependencies (pytest + httpx)
 ├── Dockerfile                      # Container build for Streamlit UI (:8501) or FastAPI (:8000)
 ├── .env.example                    # Safe environment variable template (zero secrets)
 ├── .gitignore                      # Excludes .env, __pycache__, .venv, IDE caches, CSV exports
@@ -180,6 +181,11 @@ TraceFold/
 │   └── main.py                     # REST endpoints (/health, /canonicalize, /analyze/*, /launder)
 ├── ui/                             # Streamlit interactive web application
 │   └── streamlit_app.py            # 3-tab provenance inspector & CSV audit exporter
+├── web/                            # Vanilla HTML/CSS/JS resume-friendly frontend
+│   ├── index.html
+│   ├── styles.css
+│   ├── app.js
+│   └── vercel.json                 # Static Vercel deployment config
 ├── experiments/                    # Reproducible IEEE benchmark & ablation scripts
 │   ├── run_experiment.py           # CLI runner resolving ../data paths for frozen scripts
 │   ├── llm_generate.py             # Multi-prompt LLM dataset generator
@@ -259,7 +265,10 @@ TraceFold/
    ```
 2. Install dependencies and copy the environment template:
    ```bash
-   pip install -r requirements.txt
+   pip install -r requirements-dev.txt
+   # Windows PowerShell:
+   Copy-Item .env.example .env
+   # Linux / macOS:
    cp .env.example .env
    ```
 3. Run the automated verification test suite:
@@ -276,7 +285,12 @@ TraceFold/
    uvicorn api.main:app --reload --port 8000
    ```
    Open `http://127.0.0.1:8000/docs` for interactive Swagger documentation.
-6. *(Optional)* Reproduce the frozen IEEE benchmark and ablation tables:
+6. *(Optional)* Run the plain HTML/CSS/JS frontend locally in a third terminal:
+   ```bash
+   python -m http.server 4173 --directory web
+   ```
+   Open `http://127.0.0.1:4173`. In the sidebar, enter `http://127.0.0.1:8000` and choose **Save & Ping** to use the real FastAPI analysis. Without FastAPI, the page stays usable in browser estimate mode; those estimates are not the calibrated TraceFold metrics.
+7. *(Optional)* Reproduce the frozen IEEE benchmark and ablation tables:
    ```bash
    python experiments/run_experiment.py final_test_eval.py
    python experiments/run_experiment.py ablation_eval.py --final
@@ -285,15 +299,15 @@ TraceFold/
 
 ---
 
-### ☁️ Free Cloud Deployment (Streamlit Community Cloud & Railway)
+### ☁️ Cloud Deployment
 
+- **Vercel Static Frontend:** Import this GitHub repository, set **Root Directory** to `web`, and deploy. The static page does not host Python; enter a separately deployed FastAPI URL in its sidebar to enable the exact AST/DFG-WL analysis. Browser estimate mode remains available if the API is sleeping or unreachable.
+- **FastAPI Backend:** Run `uvicorn api.main:app --host 0.0.0.0 --port $PORT` on a Python host, then use that public base URL in the web app. The API currently allows cross-origin browser requests. If you later restrict CORS, add the Vercel frontend origin.
 - **Streamlit Community Cloud ($0 / No Credit Card):**
   1. Push `TraceFold/` to your public GitHub repository (`Sivareddy317/TraceFold`).
   2. Sign in to [share.streamlit.io](https://share.streamlit.io), click **Create app**, select branch `main`, and set **Main file path** to `app.py`.
-  3. Click **Deploy**. Tabs 1 and 3 run 100% natively on CPU; Tab 2 automatically detects that local Ollama is offline on cloud hosting and displays a clean status notice.
-- **Railway Free Plan ($0 / No Credit Card — FastAPI Backend):**
-  1. Create a new project on [railway.com](https://railway.com) from your GitHub repo.
-  2. Set the custom start command to `uvicorn api.main:app --host 0.0.0.0 --port $PORT` and generate a public domain to expose `/docs` and `/analyze/pair`.
+  3. Click **Deploy**. Tabs 1 and 3 run in-process on CPU; Tab 2 reports Ollama unavailable unless you configure a reachable Ollama server.
+- **Railway:** If deploying FastAPI there, set the custom start command to `uvicorn api.main:app --host 0.0.0.0 --port $PORT` and generate a public domain to expose `/docs` and `/analyze/pair`. Check the current plan limits before relying on it for a resume link.
 
 ---
 

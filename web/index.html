@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TraceFold — Code Provenance Inspector</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-badge">TF</div>
+        <div>
+          <h1>TraceFold</h1>
+          <p>Provenance &amp; Laundering Inspector</p>
+        </div>
+      </div>
+
+      <div class="status-card">
+        <div class="status-row">
+          <span class="dot dot-idle" id="apiDot"></span>
+          <strong id="apiStatusText">Checking API...</strong>
+        </div>
+        <p class="muted small" id="apiModeText">Browser estimate ready; exact analysis requires FastAPI</p>
+        <label class="field-label" for="apiUrlInput">FastAPI Backend URL</label>
+        <input id="apiUrlInput" type="text" placeholder="http://127.0.0.1:8000" />
+        <div class="row-actions">
+          <button class="btn btn-secondary btn-sm" id="saveApiBtn" type="button">Save &amp; Ping</button>
+          <button class="btn btn-ghost btn-sm" id="clearApiBtn" type="button">Local Mode</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Calibrated Thresholds</h2>
+        <ul class="threshold-list">
+          <li><code>tok3n_canon</code> <span>τ = 0.34</span></li>
+          <li><code>dfg_canon_h1</code> <span>τ = 0.72</span></li>
+          <li><code>dfg_canon_h3</code> <span>τ = 0.53</span></li>
+        </ul>
+      </div>
+
+      <div class="card notice">
+        <strong>Scope Note</strong>
+        <p class="small">Checks pairwise function provenance (<code>f_s</code> vs <code>f_c</code>). Exact AST, DFG-WL, and evidence-band results require the FastAPI backend. Offline mode is an approximate token demo.</p>
+      </div>
+
+      <footer class="sidebar-footer small muted" id="sessionClock"></footer>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <div>
+          <h2>Function-Level LLM Code Laundering &amp; Provenance Inspector</h2>
+          <p class="muted">Deterministic CPU-only pipeline: 5-rule AST canonicalization · Intra-procedural DFG-WL · Token 3-grams</p>
+        </div>
+        <nav class="tabs" role="tablist">
+          <button class="tab active" data-tab="tab1" role="tab" aria-selected="true">1. Pairwise Inspector</button>
+          <button class="tab" data-tab="tab2" role="tab" aria-selected="false">2. Ollama Stress-Test</button>
+          <button class="tab" data-tab="tab3" role="tab" aria-selected="false">3. Batch .py Scanner</button>
+        </nav>
+      </header>
+
+      <!-- TAB 1 -->
+      <section class="tab-panel active" id="tab1">
+        <div class="card">
+          <div class="preset-bar">
+            <label class="field-label" for="presetSelect">One-Click Viva Demo Preset</label>
+            <select id="presetSelect"></select>
+          </div>
+          <p class="muted small" id="presetDesc"></p>
+
+          <div class="code-grid">
+            <div class="code-col">
+              <div class="col-head">
+                <label for="srcCode">Source / Reference Function (f_s)</label>
+                <label class="file-chip">
+                  Upload .py
+                  <input type="file" id="srcFileInput" accept=".py" hidden />
+                </label>
+              </div>
+              <textarea id="srcCode" spellcheck="false"></textarea>
+            </div>
+            <div class="code-col">
+              <div class="col-head">
+                <label for="susCode">Suspect Candidate Function (f_c)</label>
+                <label class="file-chip">
+                  Upload .py
+                  <input type="file" id="susFileInput" accept=".py" hidden />
+                </label>
+              </div>
+              <textarea id="susCode" spellcheck="false"></textarea>
+            </div>
+          </div>
+
+          <div class="action-row">
+            <button class="btn btn-primary" id="analyzeBtn" type="button">Analyze Provenance</button>
+            <span class="small muted" id="engineUsedNote"></span>
+          </div>
+        </div>
+
+        <div id="verdictBanner" class="verdict hidden"></div>
+
+        <div class="metrics-grid" id="metricsGrid">
+          <div class="metric"><span class="m-label">tok3n_canon (v1)</span><strong class="m-val" id="mTokCanon">—</strong><span class="m-sub" id="mTokDelta"></span></div>
+          <div class="metric"><span class="m-label">DFG-WL h=1 (v1)</span><strong class="m-val" id="mDfgH1">—</strong><span class="m-sub">Best DFG depth</span></div>
+          <div class="metric"><span class="m-label">DFG-WL h=3 (v1)</span><strong class="m-val" id="mDfgH3">—</strong><span class="m-sub" id="mDfgDelta"></span></div>
+          <div class="metric"><span class="m-label">Raw tok3_norm</span><strong class="m-val" id="mTokRaw">—</strong><span class="m-sub">Baseline</span></div>
+          <div class="metric"><span class="m-label">Raw DFG-WL h=3</span><strong class="m-val" id="mDfgRaw">—</strong><span class="m-sub">Baseline</span></div>
+        </div>
+
+        <div class="card hidden" id="canonCard">
+          <h3>Engine Details</h3>
+          <p class="small muted" id="advisoryText"></p>
+          <div class="code-grid">
+            <div>
+              <div class="sub-label">Source Canonical (v1)</div>
+              <pre class="code-box" id="srcCanonOut"></pre>
+            </div>
+            <div>
+              <div class="sub-label">Suspect Canonical (v1)</div>
+              <pre class="code-box" id="susCanonOut"></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2 -->
+      <section class="tab-panel" id="tab2">
+        <div class="card">
+          <h3>Live Adversarial Laundering Stress-Test (Local Ollama)</h3>
+          <p class="muted small">
+            Requires a reachable Ollama endpoint (<code>OLLAMA_BASE_URL</code>) via FastAPI <code>/launder</code>.
+            On public cloud hosting without a GPU tunnel, use Tabs 1 &amp; 3.
+          </p>
+
+          <div class="form-row">
+            <div>
+              <label class="field-label" for="ollamaModel">Model Name</label>
+              <input id="ollamaModel" type="text" value="qwen2.5-coder:7b" />
+            </div>
+            <div>
+              <label class="field-label" for="launderMode">Attack Level</label>
+              <select id="launderMode">
+                <option value="shallow">Shallow Rewrite (rename + loop/branch idioms)</option>
+                <option value="deep">Deep Rewrite (algorithm / data-structure substitution)</option>
+              </select>
+            </div>
+          </div>
+
+          <label class="field-label" for="ollamaSource">Original Function to Launder</label>
+          <textarea id="ollamaSource" spellcheck="false"></textarea>
+
+          <div class="action-row">
+            <button class="btn btn-primary" id="launderBtn" type="button">Run Live LLM Laundering Attack</button>
+            <span class="small muted" id="ollamaNote"></span>
+          </div>
+        </div>
+
+        <div class="card hidden" id="launderResultCard">
+          <div id="launderVerdict" class="verdict"></div>
+          <div class="code-grid">
+            <div>
+              <div class="sub-label">Original Source</div>
+              <pre class="code-box" id="launderOrigOut"></pre>
+            </div>
+            <div>
+              <div class="sub-label">LLM Rewrite</div>
+              <pre class="code-box" id="launderRewOut"></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3 -->
+      <section class="tab-panel" id="tab3">
+        <div class="card">
+          <h3>Batch Multi-Function .py File Scanner</h3>
+          <p class="muted small">
+            Upload reference <code>.py</code> file(s) and one suspect <code>.py</code> file, or click <strong>Load Sample Pair</strong> to test immediately.
+          </p>
+
+          <div class="form-row">
+            <div>
+              <label class="field-label" for="refFilesInput">Reference .py File(s)</label>
+              <input id="refFilesInput" type="file" accept=".py" multiple />
+            </div>
+            <div>
+              <label class="field-label" for="susFileBatchInput">Suspect .py File</label>
+              <input id="susFileBatchInput" type="file" accept=".py" />
+            </div>
+          </div>
+
+          <div class="action-row">
+            <button class="btn btn-primary" id="scanBatchBtn" type="button">Scan All Function Pairs</button>
+            <button class="btn btn-secondary" id="loadSampleBatchBtn" type="button">Load Sample Pair</button>
+            <button class="btn btn-ghost hidden" id="downloadCsvBtn" type="button">Download Audit CSV</button>
+          </div>
+        </div>
+
+        <div class="card hidden" id="batchResultsCard">
+          <div class="table-wrap">
+            <table id="batchTable">
+              <thead>
+                <tr>
+                  <th>Suspect Fn</th>
+                  <th>Reference Fn</th>
+                  <th id="thTok">tok3n_canon</th>
+                  <th id="thDfg1">dfg_canon_h1</th>
+                  <th id="thDfg3">dfg_canon_h3</th>
+                  <th id="thEvidence">Evidence Band</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
