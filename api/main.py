@@ -5,9 +5,11 @@ from __future__ import annotations
 import ast
 import textwrap
 import urllib.error
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from tracefold_core import (
     CALIBRATED_THRESHOLDS,
@@ -115,3 +117,8 @@ def launder_endpoint(req: LaunderRequest) -> LaunderResponse:
         ) from exc
     except SyntaxError as exc:
         raise HTTPException(status_code=422, detail=f"Invalid Python syntax: {exc}") from exc
+
+
+# Serve the recruiter-facing web UI and API from one Vercel project.
+WEB_DIR = Path(__file__).resolve().parent.parent / "web"
+app.mount('/', StaticFiles(directory=WEB_DIR, html=True), name='frontend')

@@ -116,7 +116,9 @@ const STORAGE_KEY = "tracefold_api_url";
 let lastBatchRows = [];
 
 function getApiUrl() {
-  return (localStorage.getItem(STORAGE_KEY) || "").trim().replace(/\/+$/, "");
+  const saved = localStorage.getItem(STORAGE_KEY) || "";
+  const deployedDefault = window.location.hostname.endsWith(".vercel.app") ? window.location.origin : "";
+  return (saved || deployedDefault).trim().replace(/\/+$/, "");
 }
 
 function setClock() {

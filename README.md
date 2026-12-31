@@ -157,6 +157,7 @@ TraceFold/
 ├── app.py                          # Root Streamlit entrypoint (cloud deployment target)
 ├── requirements.txt                # Python runtime dependencies for local app/API
 ├── requirements-dev.txt            # Test-only dependencies (pytest + httpx)
+├── pyproject.toml                  # Vercel FastAPI entrypoint
 ├── Dockerfile                      # Container build for Streamlit UI (:8501) or FastAPI (:8000)
 ├── .env.example                    # Safe environment variable template (zero secrets)
 ├── .gitignore                      # Excludes .env, __pycache__, .venv, IDE caches, CSV exports
@@ -181,11 +182,10 @@ TraceFold/
 │   └── main.py                     # REST endpoints (/health, /canonicalize, /analyze/*, /launder)
 ├── ui/                             # Streamlit interactive web application
 │   └── streamlit_app.py            # 3-tab provenance inspector & CSV audit exporter
-├── web/                            # Vanilla HTML/CSS/JS resume-friendly frontend
+├── web/                            # Vanilla HTML/CSS/JS frontend served by FastAPI
 │   ├── index.html
 │   ├── styles.css
-│   ├── app.js
-│   └── vercel.json                 # Static Vercel deployment config
+│   └── app.js                      # Browser UI and same-origin API client
 ├── experiments/                    # Reproducible IEEE benchmark & ablation scripts
 │   ├── run_experiment.py           # CLI runner resolving ../data paths for frozen scripts
 │   ├── llm_generate.py             # Multi-prompt LLM dataset generator
@@ -301,7 +301,7 @@ TraceFold/
 
 ### ☁️ Cloud Deployment
 
-- **Vercel Static Frontend:** Import this GitHub repository, set **Root Directory** to `web`, and deploy. The static page does not host Python; enter a separately deployed FastAPI URL in its sidebar to enable the exact AST/DFG-WL analysis. Browser estimate mode remains available if the API is sleeping or unreachable.
+- **Vercel Full Application:** Import this GitHub repository, keep **Root Directory** at the repository root, and choose the **FastAPI** preset. `pyproject.toml` points Vercel to `api.main:app`; the FastAPI app serves the `web/` frontend and exact `/analyze/*` API routes from the same deployment. The browser automatically uses the same-origin API on `*.vercel.app`. Tab 2 still needs an Ollama server reachable by the hosted API.
 - **FastAPI Backend:** Run `uvicorn api.main:app --host 0.0.0.0 --port $PORT` on a Python host, then use that public base URL in the web app. The API currently allows cross-origin browser requests. If you later restrict CORS, add the Vercel frontend origin.
 - **Streamlit Community Cloud ($0 / No Credit Card):**
   1. Push `TraceFold/` to your public GitHub repository (`Sivareddy317/TraceFold`).
